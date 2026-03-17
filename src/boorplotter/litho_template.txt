@@ -1,0 +1,13 @@
+<b>Top</b>: %{customdata[0]} m<br>
+<b>Bottom</b>: %{customdata[1]} m<br>
+<b>Top NAP</b>: %{customdata[2]} m<br>
+<b>Bottom NAP</b>: %{customdata[3]} m<br>
+<b>Lithology</b>: %{customdata[4]}<br>
+<b>Sand median class</b>: %{customdata[5]}<br>
+<b>Gravel admix</b>: %{customdata[6]}<br>
+<b>Sand admix</b>: %{customdata[7]}<br>
+<b>Clay admix</b>: %{customdata[8]}<br>
+<b>Silt admix</b>: %{customdata[9]}<br>
+<b>Humus admix</b>: %{customdata[10]}<br>
+<b>Description</b>: %{customdata[11]}<br>
+<extra></extra>

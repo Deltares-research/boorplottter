@@ -1,0 +1,7 @@
+<b>Top</b>: %{customdata[0]} m<br>
+<b>Bottom</b>: %{customdata[1]} m<br>
+<b>Top NAP</b>: %{customdata[2]} m<br>
+<b>Bottom NAP</b>: %{customdata[3]} m<br>
+<b>Unit</b>: %{customdata[4]}<br>
+<b>Alternative Unit</b>: %{customdata[5]}<br>
+<extra></extra>

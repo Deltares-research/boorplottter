@@ -1,0 +1,15 @@
+import json
+
+from boorplotter.read import read_boris_xml
+from boorplotter.interactive import InteractiveBoreholeChart
+
+
+cores = read_boris_xml(r"c:\src\geost\tests\data\xml\test_boris_xml.xml")
+json_file = r"c:\Users\knaake\OneDrive - Stichting Deltares\Documents\projects\deltares_tno_software\plotly_borehole\b32a0335.json"
+
+with open(json_file, "r") as f:
+    data = json.load(f)
+
+    chart = InteractiveBoreholeChart(data[0])
+    chart.create()
+    print(2)
