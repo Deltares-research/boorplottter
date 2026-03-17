@@ -78,8 +78,29 @@ class InteractiveBoreholeChart:
         )
 
     @classmethod
-    def from_collection(cls, collection):
-        pass
+    def from_collection(cls, collection, borehole_id: str):
+        sel = collection.get(borehole_id)
+
+        if sel.header.empty:
+            raise ValueError(f"No data found for borehole ID: {borehole_id}")
+
+        elevation = sel.header["surface"].iloc[0]
+
+        confidentiality = "<br><sup>Confidentiality: Public</sup>"
+        titles = [confidentiality]
+
+        lithology = sel.data
+        stratigraphy = pd.DataFrame()
+
+        return cls(
+            borehole_id,
+            elevation,
+            lithology,
+            stratigraphy,
+            lithology["bottom"].max(),
+            confidentiality,
+            titles,
+        )
 
     @staticmethod
     def get_lithology_df(item):

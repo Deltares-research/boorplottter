@@ -9,6 +9,8 @@ json_file = r"c:\Users\knaake\OneDrive - Stichting Deltares\Documents\projects\d
 with open(json_file, "r") as f:
     data = json.load(f)
 
-    chart = InteractiveBoreholeChart.from_dict(data[0])
-    chart.create()
-    print(2)
+test = InteractiveBoreholeChart.from_collection(cores, "VC21-9")
+test.create()
+# chart = InteractiveBoreholeChart.from_dict(data[0])
+# chart.create()
+print(2)
