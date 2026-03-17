@@ -1,10 +1,9 @@
-import io
 import logging
 
-from plotly.subplots import make_subplots
+import pandas as pd
 import plotly.graph_objects as go
 import plotly.io as pio
-import pandas as pd
+from plotly.subplots import make_subplots
 
 from boorplotter import styles, templates, utils
 
@@ -15,26 +14,23 @@ LITHO_TEMPLATE = templates.load_lithology_template()
 
 
 class InteractiveBoreholeChart:
-
-    def __init__(self, item):
-        self.item = item
-        self.name = self.get_name()
-        self.surface_elevation = self.get_surface_elevation()
-        self.lithology_df = self.get_litho_data_frame()
-        self.stratigraphy_df = self.get_strat_data_frame()
-        self.max_depth = self.lithology_df["bottom"].max()
-
-        titles = []
-        if not self.lithology_df.empty:
-            lithology = item.get("lithological_description")
-            lithology_title = f"Lithology{self.get_confidentiality_html(lithology)}"
-            titles.append(lithology_title)
-        if not self.stratigraphy_df.empty:
-            stratigraphy = item.get("stratigraphical_interpretation").get("preferred")
-            stratigraphy_title = (
-                f"Stratigraphy{self.get_confidentiality_html(stratigraphy)}"
-            )
-            titles.append(stratigraphy_title)
+    def __init__(
+        self,
+        name: str,
+        surface_elevation: int | float,
+        lithology: pd.DataFrame,
+        stratigraphy: pd.DataFrame,
+        max_depth: int | float,
+        confidentiality: str,
+        titles: list[str],
+    ):
+        self.name = name
+        self.surface_elevation = surface_elevation
+        self.lithology = lithology
+        self.stratigraphy = stratigraphy
+        self.max_depth = max_depth
+        self.confidentiality = confidentiality
+        self.titles = titles
 
         self.fig = make_subplots(
             rows=1,
@@ -44,15 +40,50 @@ class InteractiveBoreholeChart:
             column_widths=[0.7, 0.3],
         )
 
-    def get_name(self):
-        # Get borehole name
-        return self.item.get("name")
+    @classmethod
+    def from_dict(cls, item):
+        name = item.get("name")
+        surface_elevation = item.get("surface_elevation")
 
-    def get_surface_elevation(self):
-        return self.item.get("surface_elevation")
+        lithology = cls.get_lithology_df(item)
+        lithology = utils.set_nap_height_data_frame(lithology, surface_elevation)
 
-    def get_litho_data_frame(self):
-        lithology = self.item.get("lithological_description").get("layers")
+        stratigraphy = cls.get_stratigraphy_df(item)
+        stratigraphy = utils.set_nap_height_data_frame(stratigraphy, surface_elevation)
+        confidentiality = cls.get_confidentiality_html(item)
+
+        titles = []
+        if not lithology.empty:
+            lith_confidentiality = cls.get_confidentiality_html(
+                item.get("lithological_description")
+            )
+            lithology_title = f"Lithology{lith_confidentiality}"
+            titles.append(lithology_title)
+
+        if not stratigraphy.empty:
+            strat_confidentiality = cls.get_confidentiality_html(
+                item.get("stratigraphical_interpretation").get("preferred")
+            )
+            stratigraphy_title = f"Stratigraphy{strat_confidentiality}"
+            titles.append(stratigraphy_title)
+
+        return cls(
+            name,
+            surface_elevation,
+            lithology,
+            stratigraphy,
+            lithology["bottom"].max(),
+            confidentiality,
+            titles,
+        )
+
+    @classmethod
+    def from_collection(cls, collection):
+        pass
+
+    @staticmethod
+    def get_lithology_df(item):
+        lithology = item.get("lithological_description").get("layers")
         data_frame = utils.csv_to_data_frame(lithology)
         for col in [
             "sand_median_class",
@@ -64,55 +95,27 @@ class InteractiveBoreholeChart:
             "bordb_description",
         ]:
             data_frame[col] = data_frame[col].apply(
-                lambda x: self.format_text_with_linebreaks(x, max_length=50)
+                lambda x: utils.format_text_with_linebreaks(x, max_length=50)
             )
-        data_frame = InteractiveBoreholeChart.set_nap_height_data_frame(
-            self, data_frame
-        )
         return data_frame
 
-    def get_strat_data_frame(self):
+    @staticmethod
+    def get_stratigraphy_df(item):
         stratigraphy = None
         try:
-            stratigraphy = self.item.get("stratigraphical_interpretation").get(
-                "preferred"
-            )
+            stratigraphy = item.get("stratigraphical_interpretation").get("preferred")
         except Exception as e:
             logger.error(f"Error getting stratigraphy: {e}")
         if not stratigraphy:
             return pd.DataFrame([])
-        data_frame = utils.csv_to_data_frame(stratigraphy.get("layers"))
+
+        df = utils.csv_to_data_frame(stratigraphy.get("layers"))
         for col in ["unit", "alt_unit"]:
-            data_frame[col] = data_frame[col].apply(
-                lambda x: self.format_text_with_linebreaks(x, max_length=50)
+            df[col] = df[col].apply(
+                lambda x: utils.format_text_with_linebreaks(x, max_length=50)
             )
-        data_frame = InteractiveBoreholeChart.set_nap_height_data_frame(
-            self, data_frame
-        )
-        return data_frame
 
-    def set_nap_height_data_frame(self, data_frame):
-        surface = pd.to_numeric(self.surface_elevation, errors="coerce")
-
-        if pd.notna(surface):
-            data_frame["top_nap"] = surface - data_frame["top"]
-            data_frame["bottom_nap"] = surface - data_frame["bottom"]
-        else:
-            data_frame["top_nap"] = pd.NA
-            data_frame["bottom_nap"] = pd.NA
-
-        data_frame.insert(
-            data_frame.columns.get_loc("bottom") + 1,
-            "top_nap",
-            data_frame.pop("top_nap"),
-        )
-        data_frame.insert(
-            data_frame.columns.get_loc("top_nap") + 1,
-            "bottom_nap",
-            data_frame.pop("bottom_nap"),
-        )
-
-        return data_frame
+        return df
 
     def create(self):
         self.draw_lithology()
@@ -129,11 +132,11 @@ class InteractiveBoreholeChart:
                 lithology += f" {row['sand_median_class']}"
             case "SHE":
                 if row["sand_admix"]:
-                    lithology += f" ZX"
+                    lithology += " ZX"
                 if row["clay_admix"]:
-                    lithology += f" KX"
+                    lithology += " KX"
                 if row["silt_admix"]:
-                    lithology += f" SX"
+                    lithology += " SX"
             case _:
                 return lithology
         while "  " in lithology:
@@ -141,15 +144,15 @@ class InteractiveBoreholeChart:
         return lithology.strip()
 
     def draw_lithology(self):
-        if self.lithology_df.empty:
+        if self.lithology.empty:
             return
-        self.lithology_df["class"] = self.lithology_df.apply(
+        self.lithology["class"] = self.lithology.apply(
             lambda row: f"{self.define_lithology(row)}", axis=1
         )
-        logger.debug(f"Unique lithologies: {self.lithology_df['class'].unique()}")
-        for lithology in self.lithology_df["class"].unique():
+        logger.debug(f"Unique lithologies: {self.lithology['class'].unique()}")
+        for lithology in self.lithology["class"].unique():
             try:
-                df = self.lithology_df[self.lithology_df["class"] == lithology]
+                df = self.lithology[self.lithology["class"] == lithology]
                 if not df.empty:
                     properties = styles.dino_lth_props.get(lithology)
                     self.fig.add_trace(
@@ -185,14 +188,14 @@ class InteractiveBoreholeChart:
                         row=1,
                         col=1,
                     )
-            except Exception as e:
+            except Exception:
                 logger.error(f"Error drawing lithology: {lithology}")
 
     def draw_stratigraphy(self):
-        if self.stratigraphy_df.empty:
+        if self.stratigraphy.empty:
             return
         for stratigraphy, properties in styles.stratigraphy_props.items():
-            df = self.stratigraphy_df[self.stratigraphy_df["unit"] == stratigraphy]
+            df = self.stratigraphy[self.stratigraphy["unit"] == stratigraphy]
             if not df.empty:
                 self.fig.add_trace(
                     go.Bar(
@@ -245,7 +248,7 @@ class InteractiveBoreholeChart:
             yaxis2=self.get_y_axis(),
             xaxis=self.get_x_axis("Lithology", 0.5),
             xaxis2=self.get_x_axis("Stratigraphy", 0.3),
-            title=f"{self.name}{self.get_surface_elevation_html()}{self.get_confidentiality_html(self.item)}",
+            title=f"{self.name}{self.get_surface_elevation_html()}{self.confidentiality}",
             margin=dict(r=150),
             width=1000,
             height=1100,
@@ -278,17 +281,3 @@ class InteractiveBoreholeChart:
 
     def to_html(self):
         return pio.to_html(self.fig, full_html=True, include_plotlyjs="cdn")
-
-    @staticmethod
-    def format_text_with_linebreaks(text, max_length=30):
-        """
-        Breaks text into lines of maximum length.
-        """
-        text = str(text)
-        if len(text) <= max_length:
-            return text
-        else:
-            # Split text into lines of max_length characters
-            return "<br>".join(
-                [text[i : i + max_length] for i in range(0, len(text), max_length)]
-            )
