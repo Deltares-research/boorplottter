@@ -90,6 +90,9 @@ class InteractiveBoreholeChart:
         titles = [confidentiality]
 
         lithology = sel.data
+        lithology = utils.set_nap_height_data_frame(lithology, elevation)
+        lithology.rename(columns={"remark": "bordb_description"}, inplace=True)
+
         stratigraphy = pd.DataFrame()
 
         return cls(
