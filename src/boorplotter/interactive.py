@@ -86,7 +86,7 @@ class InteractiveBoreholeChart:
 
         elevation = sel.header["surface"].iloc[0]
 
-        confidentiality = "<br><sup>Confidentiality: Public</sup>"
+        confidentiality = "<sup>Confidentiality: Public</sup>"
         titles = [confidentiality]
 
         lithology = sel.data
@@ -173,6 +173,23 @@ class InteractiveBoreholeChart:
         self.lithology["class"] = self.lithology.apply(
             lambda row: f"{self.define_lithology(row)}", axis=1
         )
+        customdata = [
+            "top",
+            "bottom",
+            "top_nap",
+            "bottom_nap",
+            "lithology",
+            "sand_median_class",
+            "gravel_admix",
+            "sand_admix",
+            "clay_admix",
+            "silt_admix",
+            "humus_admix",
+            "bordb_description",
+        ]
+        for col in customdata:
+            if col not in self.lithology.columns:
+                self.lithology[col] = pd.NA
         logger.debug(f"Unique lithologies: {self.lithology['class'].unique()}")
         for lithology in self.lithology["class"].unique():
             try:
@@ -192,22 +209,7 @@ class InteractiveBoreholeChart:
                             showlegend=True,
                             legend="legend",
                             hovertemplate=LITHO_TEMPLATE,
-                            customdata=df[
-                                [
-                                    "top",
-                                    "bottom",
-                                    "top_nap",
-                                    "bottom_nap",
-                                    "lithology",
-                                    "sand_median_class",
-                                    "gravel_admix",
-                                    "sand_admix",
-                                    "clay_admix",
-                                    "silt_admix",
-                                    "humus_admix",
-                                    "bordb_description",
-                                ]
-                            ].values,
+                            customdata=df[customdata].values,
                         ),
                         row=1,
                         col=1,
